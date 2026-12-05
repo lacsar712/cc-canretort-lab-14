@@ -4,7 +4,9 @@
   const title = "排气封口";
   async function refresh() {
     const rows = await CR.get(api);
-    CR.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "note"]);
+    const items = rows.items || [];
+    CR.renderTable(document.getElementById("data-table"), items, ["id", "status", "batch_no", "revert_blocked", "reject_reason", "note"]);
+    CR.renderVentBars(document.getElementById("vent-bar"), items);
     const sum = await CR.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
   }
@@ -32,6 +34,27 @@
         document.getElementById("cross-out").textContent = JSON.stringify(out, null, 2);
         const readyBox = document.getElementById("readiness-box");
         if (readyBox) CR.renderReadiness(readyBox, out.readiness);
+      } catch (ex) {
+        CR.flash(ex, true);
+      }
+    };
+    document.getElementById("btn-split").onclick = async () => {
+      try {
+        const batch = document.getElementById("split-batch").value.trim();
+        const g = await CR.get("/api/vents/grouped?batch_no=" + encodeURIComponent(batch));
+        CR.renderVentSplit(document.getElementById("split-out"), g);
+        const d = await CR.get("/api/vents/guard-report?batch_no=" + encodeURIComponent(batch) +
+          "&before_trial=" + (g.trial || []).length + "&before_formal=" + (g.formal || []).length);
+        document.getElementById("guard-out").textContent = JSON.stringify(d, null, 2);
+      } catch (ex) {
+        CR.flash(ex, true);
+      }
+    };
+    document.getElementById("btn-detail").onclick = async () => {
+      try {
+        const id = document.getElementById("detail-id").value.trim();
+        const d = await CR.get("/api/vents/" + encodeURIComponent(id) + "/detail");
+        CR.renderVentDetail(document.getElementById("detail-out"), d);
       } catch (ex) {
         CR.flash(ex, true);
       }

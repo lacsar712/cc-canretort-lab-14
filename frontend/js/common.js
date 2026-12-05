@@ -69,6 +69,38 @@ window.CR = {
     ).join("");
     el.innerHTML = `<p>${readiness.summary_zh || ""}</p><div class="readiness-grid">${cards}</div>`;
   },
+  renderVentBars(el, rows) {
+    if (!el) return;
+    if (!rows || !rows.length) { el.innerHTML = "<p class=\"muted\">暂无排气条</p>"; return; }
+    el.innerHTML = rows.map(r => {
+      const blocked = !!r.revert_blocked;
+      const chip = blocked
+        ? `<span class="chip warn">禁回试排</span><span class="muted">${r.reject_reason || ""}</span>`
+        : `<span class="chip ok">可升正式</span>`;
+      return `<div class="vent-bar ${blocked ? "blocked" : ""}"><span class="bar-id">#${r.id} · ${r.vent_no || ""}</span>` +
+        `<span class="bar-status">${r.status}</span>${chip}</div>`;
+    }).join("");
+  },
+  renderVentSplit(el, g) {
+    if (!el || !g) return;
+    const group = (name, rows, cls) => {
+      const body = rows.length
+        ? rows.map(r => `<li>#${r.id} · ${r.vent_no} · ${r.status}</li>`).join("")
+        : '<li class="muted">空</li>';
+      return `<div class="split-pane ${cls}"><h3>${name}（${rows.length}）</h3><ul>${body}</ul></div>`;
+    };
+    el.innerHTML = `<p class="muted">两轨拆读 · 不得并成一行${g.shadow_conflict ? " · <span class=\"chip warn\">同窗残留试排影</span>" : ""}</p>` +
+      `<div class="split-grid">${group("正式排气", g.formal || [], "formal")}${group("试排", g.trial || [], "trial")}</div>`;
+  },
+  renderVentDetail(el, d) {
+    if (!el || !d) return;
+    const chips = (d.chips || []).map(c =>
+      `<div class="readiness-card ${c.green ? "" : "blocked"}"><div class="status-pill">${c.label}</div>` +
+      `<div class="chip ${c.green ? "ok" : "warn"}">${c.green ? "绿" : "不绿"}</div><p class="muted">${c.text}</p></div>`
+    ).join("");
+    el.innerHTML = `<p>${d.shadow_conflict ? '<span class="chip warn">定档芯片与试排影不得同屏绿</span>' : '<span class="chip ok">无冲突</span>'}</p>` +
+      `<div class="readiness-grid">${chips}</div>`;
+  },
   async get(url) {
     const r = await fetch(url, { credentials: "same-origin", headers: this.headers() });
     if (r.status === 401) { this.setToken(""); location.href = "/login"; throw new Error("未登录"); }

@@ -15,7 +15,13 @@ def _row(conn, sql: str, args: tuple = ()) -> Any:
 def snapshot(batch_no: str) -> dict[str, Any]:
     with connect() as conn:
         can = _row(conn, "SELECT * FROM can_batch WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,))
-        vent = _row(conn, "SELECT * FROM vent_seal WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,))
+        vent_rows = conn.execute(
+            "SELECT * FROM vent_seal WHERE batch_no=? ORDER BY id DESC", (batch_no,)
+        ).fetchall()
+        formal = [dict(r) for r in vent_rows if str(r["status"]) == "正式排气"]
+        trial = [dict(r) for r in vent_rows if str(r["status"]) == "试排"]
+        # 联读只认正式排气档一条，试排不得并进 readiness
+        vent = formal[0] if formal else None
         curve = _row(conn, "SELECT * FROM retort_curve WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,))
         f0 = _row(conn, "SELECT * FROM f0_total WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,))
         cool = _row(conn, "SELECT * FROM cool_depress WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,))
@@ -25,7 +31,11 @@ def snapshot(batch_no: str) -> dict[str, Any]:
     snap = {
         "batch_no": batch_no,
         "can": dict(can) if can else None,
-        "vent": dict(vent) if vent else None,
+        "vent": vent,
+        "vent_formal": formal,
+        "vent_trial": trial,
+        "vent_split": True,
+        "vent_shadow_conflict": bool(formal and trial),
         "curve": dict(curve) if curve else None,
         "f0": dict(f0) if f0 else None,
         "cool": dict(cool) if cool else None,
@@ -44,6 +54,23 @@ def triage() -> dict[str, Any]:
             hints.append({"kind": "装罐草稿", "ref": row["batch_no"], "text": "草稿装罐不得开排气封口"})
         for row in conn.execute("SELECT * FROM vent_seal WHERE status='试排'").fetchall():
             hints.append({"kind": "试排", "ref": row["batch_no"], "text": "试排禁开杀菌曲线"})
+        for row in conn.execute("SELECT * FROM vent_seal WHERE status='正式排气'").fetchall():
+            hints.append({"kind": "定档排气", "ref": row["batch_no"], "text": "正式排气已定档，禁回试排"})
+        # 双工艺同窗回改叠双试排：同批正式排气旁残留试排影，单独挂红
+        for batch, formal_n, trial_n in conn.execute(
+            "SELECT batch_no,"
+            " SUM(CASE WHEN status='正式排气' THEN 1 ELSE 0 END) AS formal_n,"
+            " SUM(CASE WHEN status='试排' THEN 1 ELSE 0 END) AS trial_n"
+            " FROM vent_seal GROUP BY batch_no"
+        ).fetchall():
+            if int(formal_n or 0) > 0 and int(trial_n or 0) > 0:
+                hints.append(
+                    {
+                        "kind": "双试排影",
+                        "ref": str(batch),
+                        "text": "同窗残留试排影：回改叠双，须拆两轨读并拒叠",
+                    }
+                )
         for row in conn.execute("SELECT * FROM retort_curve WHERE status='杀菌中'").fetchall():
             hints.append({"kind": "杀菌中", "ref": row["batch_no"], "text": "杀菌进行中禁改目标温度工艺档"})
         for row in conn.execute("SELECT * FROM retort_curve WHERE status!='已闭档'").fetchall():

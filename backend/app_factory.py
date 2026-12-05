@@ -125,6 +125,43 @@ async def api_board(request: web.Request) -> web.Response:
     return json_response(batch_gate.board())
 
 
+async def api_vent_detail(request: web.Request) -> web.Response:
+    require_login(request)
+    from services import vent_svc
+
+    item_id = int(request.match_info["item_id"])
+    try:
+        return json_response(vent_svc.detail(item_id))
+    except ValueError as e:
+        raise web.HTTPNotFound(text=json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+async def api_vent_grouped(request: web.Request) -> web.Response:
+    require_login(request)
+    from services import vent_svc
+
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    return json_response(vent_svc.grouped_read(batch_no))
+
+
+async def api_vent_guard(request: web.Request) -> web.Response:
+    require_login(request)
+    from services import vent_svc
+
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    before_trial = int(request.rel_url.query.get("before_trial") or 0)
+    before_formal = int(request.rel_url.query.get("before_formal") or 0)
+    return json_response(vent_svc.revert_guard_report(batch_no, before_trial, before_formal))
+
+
+async def api_curve_vent_ref(request: web.Request) -> web.Response:
+    require_login(request)
+    from services import curve_svc
+
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    return json_response(curve_svc.vent_reference(batch_no))
+
+
 def api_list_factory(slug: str):
     async def _h(request: web.Request):
         require_login(request)
@@ -217,6 +254,10 @@ def create_app() -> web.Application:
     app.router.add_get("/api/gate/snapshot", api_snapshot)
     app.router.add_get("/api/gate/triage", api_triage)
     app.router.add_get("/api/gate/board", api_board)
+    app.router.add_get("/api/vents/{item_id}/detail", api_vent_detail)
+    app.router.add_get("/api/vents/grouped", api_vent_grouped)
+    app.router.add_get("/api/vents/guard-report", api_vent_guard)
+    app.router.add_get("/api/curves/vent-ref", api_curve_vent_ref)
     app.router.add_get("/static/{path:.*}", static_handler)
     for slug in API_MAP:
         app.router.add_get(f"/api/{slug}", api_list_factory(slug))

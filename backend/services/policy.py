@@ -17,7 +17,7 @@ ALLOWED_STATUS = {
 
 PAGE_HINTS = {
     "cans": "装罐草稿不得开排气封口。",
-    "vents": "试排不得开杀菌曲线。",
+    "vents": "试排不得开杀菌曲线；正式排气定档后禁回试排。",
     "curves": "杀菌中禁改目标温度；未闭档不得计 F0。",
     "fzeros": "F0 未达禁开冷却减压。",
     "cools": "冷却未稳禁商检抽样。",
@@ -29,6 +29,11 @@ PAGE_HINTS = {
 MIN_F0 = 12.0
 MIN_COOL_HOURS = 6.0
 
+# 定档正式排气后禁回试排（VENT-南糯04）。只挡正式档回改试排，其余流转不挡。
+FORMAL_VENT = "正式排气"
+TRIAL_VENT = "试排"
+VENT_REVERT_BLOCKED = "正式排气已定档，禁回试排"
+
 
 def validate_status(table: str, status: str) -> None:
     allowed = ALLOWED_STATUS.get(table)
@@ -36,6 +41,20 @@ def validate_status(table: str, status: str) -> None:
         raise ValueError(f"未知表 {table}")
     if status not in allowed:
         raise ValueError(f"状态「{status}」非法，允许：{' / '.join(sorted(allowed))}")
+
+
+def reject_reason(table: str, old: str | None, new: str) -> str | None:
+    """工艺策略拒因：无拒因返回 None。"""
+    if table == "vent_seal" and old == FORMAL_VENT and new == TRIAL_VENT:
+        return VENT_REVERT_BLOCKED
+    return None
+
+
+def vent_row_reason(row: dict[str, Any]) -> str | None:
+    """排气条只读拒因：正式排气档回试排被挡，试排档可升正式。"""
+    if str(row.get("status") or "") == FORMAL_VENT:
+        return VENT_REVERT_BLOCKED
+    return None
 
 
 def transition_note(table: str, old: str, new: str) -> str:

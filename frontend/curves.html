@@ -16,6 +16,15 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
+      <h2>曲线旁证（排气档拆读）</h2>
+      <div class="row">
+        <label>装罐批号<input id="vent-ref-batch" placeholder="例如 BATCH-南糯04" /></label>
+        <button type="button" id="btn-vent-ref">读旁证</button>
+      </div>
+      <p id="vent-ref-gate" class="muted"></p>
+      <div id="vent-ref-out" style="margin-top:10px"></div>
+    </section>
+    <section class="card">
       <div class="card-head"><h2>釜内数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>

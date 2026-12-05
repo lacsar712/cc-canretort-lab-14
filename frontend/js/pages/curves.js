@@ -36,6 +36,18 @@
         CR.flash(ex, true);
       }
     };
+    document.getElementById("btn-vent-ref").onclick = async () => {
+      try {
+        const batch = document.getElementById("vent-ref-batch").value.trim();
+        const g = await CR.get("/api/curves/vent-ref?batch_no=" + encodeURIComponent(batch));
+        CR.renderVentSplit(document.getElementById("vent-ref-out"), g);
+        document.getElementById("vent-ref-gate").textContent = g.trial_blocks_curve
+          ? "试排禁开杀菌曲线"
+          : "正式排气已定档，可开曲线";
+      } catch (ex) {
+        CR.flash(ex, true);
+      }
+    };
   }
   function start() {
     bind();

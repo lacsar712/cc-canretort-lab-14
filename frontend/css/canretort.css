@@ -98,6 +98,17 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
 .readiness-card.blocked { border-color: #d9a8a8; background: #fff6f4; }
 .hint-list { margin: 0; padding-left: 1.1rem; }
 .hint-list li { margin: 4px 0; }
+.vent-bars { display: flex; flex-direction: column; gap: 6px; }
+.vent-bar { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.vent-bar.blocked { border-color: #d9a8a8; background: #fff6f4; }
+.vent-bar .bar-id { font-weight: 600; min-width: 140px; }
+.vent-bar .bar-status { color: var(--accent); }
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.split-pane { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; background: #fff; }
+.split-pane h3 { margin: 4px 0 8px; font-size: 0.95rem; color: var(--accent); }
+.split-pane.formal { border-color: #b9d6ca; }
+.split-pane.trial { border-color: #e2c0b6; }
+.split-pane ul { margin: 0; padding-left: 1rem; }
 @media (max-width: 860px) {
   body.app-shell.drawer-right { flex-direction: column-reverse; }
   .drawer { width: 100%; min-height: auto; position: static; border-left: 0; border-top: 4px solid var(--steam); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

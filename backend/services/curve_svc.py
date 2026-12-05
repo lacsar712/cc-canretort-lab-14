@@ -2,9 +2,33 @@
 """罐头杀菌釜台 · 杀菌釜曲线（杀菌釜主链，非冷链扣留/窑火/纺织/茶叶同骨）。"""
 from __future__ import annotations
 
+import sqlite3
+from contextlib import contextmanager
 from typing import Any
 
-from db import audit, connect, now_iso
+from db import audit, connect, now_iso, DB_PATH
+
+FORMAL_VENT = "正式排气"
+TRIAL_VENT = "试排"
+
+
+@contextmanager
+def _write_guard():
+    """曲线翻堆旁锁：打开曲线前须在同一写事务内复核旁证排气档。"""
+    conn = sqlite3.connect(DB_PATH, isolation_level=None, timeout=30)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.execute("COMMIT")
+    except BaseException:
+        try:
+            conn.execute("ROLLBACK")
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -60,20 +84,48 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
         raise ValueError("状态不能为空")
     from services.policy import transition_note, validate_status
     validate_status("retort_curve", status)
-    old = get_item(item_id)
-    if not old:
-        raise ValueError("记录不存在")
-    with connect() as conn:
+    with _write_guard() as conn:
+        row = conn.execute("SELECT * FROM retort_curve WHERE id=?", (item_id,)).fetchone()
+        if not row:
+            raise ValueError("记录不存在")
+        old = dict(row)
+        if status == "杀菌中":
+            _guard_formal_vent(conn, str(old.get("batch_no")))
         conn.execute(
             "UPDATE retort_curve SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
-        conn.commit()
     audit("retort_curve", item_id, "status", transition_note("retort_curve", str(old.get("status")), status), actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def _guard_formal_vent(conn: sqlite3.Connection, batch_no: str) -> None:
+    """试排禁开杀菌曲线：旁证拆读后，只认正式排气档。"""
+    formal = conn.execute(
+        "SELECT COUNT(*) c FROM vent_seal WHERE batch_no=? AND status=?",
+        (batch_no, FORMAL_VENT),
+    ).fetchone()["c"]
+    if int(formal) < 1:
+        raise ValueError("试排禁开杀菌曲线")
+
+
+def vent_reference(batch_no: str) -> dict[str, Any]:
+    """曲线旁证分屏读：正式排气与试排分开挂，不得并成一行。"""
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM vent_seal WHERE batch_no=? ORDER BY id DESC", (batch_no,)).fetchall()
+    formal = [dict(r) for r in rows if str(r["status"]) == FORMAL_VENT]
+    trial = [dict(r) for r in rows if str(r["status"]) == TRIAL_VENT]
+    return {
+        "batch_no": batch_no,
+        "formal": formal,
+        "trial": trial,
+        "split": True,
+        "formal_locked": bool(formal),
+        "trial_blocks_curve": not bool(formal),
+    }
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

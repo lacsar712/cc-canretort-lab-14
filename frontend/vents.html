@@ -11,10 +11,31 @@
   <main class="can-main">
     <header class="can-head">
       <h1>排气封口</h1>
-      <p class="muted">试排档不得开杀菌曲线；正式排气后可进釜</p>
+      <p class="muted">试排档不得开杀菌曲线；正式排气定档后禁回试排</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card">
+      <h2>排气条（拒因收条）</h2>
+      <div id="vent-bar" class="vent-bars"></div>
+    </section>
+    <section class="card">
+      <h2>排气详情（定档芯片 / 试排影）</h2>
+      <div class="row">
+        <label>排气条 ID<input id="detail-id" placeholder="例如 12" /></label>
+        <button type="button" id="btn-detail">读详情</button>
+      </div>
+      <div id="detail-out" class="muted" style="margin-top:10px"></div>
+    </section>
+    <section class="card">
+      <h2>定档读引用（正式 / 试排 两轨拆读）</h2>
+      <div class="row">
+        <label>装罐批号<input id="split-batch" placeholder="例如 BATCH-南糯04" /></label>
+        <button type="button" id="btn-split">拆读 + 验核</button>
+      </div>
+      <div id="split-out" style="margin-top:10px"></div>
+      <pre id="guard-out" class="mono"></pre>
+    </section>
     <section class="card">
       <div class="card-head"><h2>釜内数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
